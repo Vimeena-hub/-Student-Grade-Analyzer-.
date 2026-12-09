@@ -1,0 +1,54 @@
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+# 1. Convert categorical columns to numeric codes
+df = dataset.copy()
+for col in df.select_dtypes(include=['object', 'category']).columns:
+    df[col] = df[col].astype('category').cat.codes
+
+# 2. Split 80% train and 20% test dataset
+train_dataset = df.sample(frac=0.8, random_state=42)
+test_dataset = df.drop(train_dataset.index)
+
+# 3. Pop off 'expenses' column to get labels
+train_labels = train_dataset.pop('expenses')
+test_labels = test_dataset.pop('expenses')
+
+# 4. Normalize features for stable regression training
+normalizer = layers.Normalization(axis=-1)
+normalizer.adapt(np.array(train_dataset, dtype=np.float32))
+
+# 5. Build and compile regression model
+model = keras.Sequential([
+    normalizer,
+    layers.Dense(128, activation='relu'),
+    layers.Dense(64, activation='relu'),
+    layers.Dense(1)
+])
+
+model.compile(
+    optimizer=keras.optimizers.Adam(learning_rate=0.01),
+    loss='mae',
+    metrics=['mae', 'mse']
+)
+
+# 6. Train the model
+history = model.fit(
+    np.array(train_dataset, dtype=np.float32),
+    np.array(train_labels, dtype=np.float32),
+    validation_split=0.2,
+    epochs=150,
+    batch_size=32,
+    verbose=0
+)
+
+# 7. Evaluate on test dataset (MAE should be < 3500)
+mae, mse, _ = model.evaluate(
+    np.array(test_dataset, dtype=np.float32),
+    np.array(test_labels, dtype=np.float32),
+    verbose=2
+)
+print(f"Testing set Mean Abs Error: {mae:5.2f} expenses")
