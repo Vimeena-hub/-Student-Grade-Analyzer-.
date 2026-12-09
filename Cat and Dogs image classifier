@@ -1,0 +1,102 @@
+# ================= CELL 3: Data Generators =================
+train_image_generator = ImageDataGenerator(rescale=1./255)
+validation_image_generator = ImageDataGenerator(rescale=1./255)
+test_image_generator = ImageDataGenerator(rescale=1./255)
+
+train_data_gen = train_image_generator.flow_from_directory(
+    batch_size=batch_size,
+    directory=train_dir,
+    shuffle=True,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    class_mode='binary'
+)
+
+val_data_gen = validation_image_generator.flow_from_directory(
+    batch_size=batch_size,
+    directory=validation_dir,
+    shuffle=True,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    class_mode='binary'
+)
+
+test_data_gen = test_image_generator.flow_from_directory(
+    batch_size=batch_size,
+    directory=test_dir,
+    shuffle=False,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    class_mode=None
+)
+
+
+# ================= CELL 5 & 6: Data Augmentation =================
+train_image_generator = ImageDataGenerator(
+    rescale=1./255,
+    rotation_range=40,
+    width_shift_range=0.2,
+    height_shift_range=0.2,
+    shear_range=0.2,
+    zoom_range=0.2,
+    horizontal_flip=True,
+    fill_mode='nearest'
+)
+
+train_data_gen = train_image_generator.flow_from_directory(
+    batch_size=batch_size,
+    directory=train_dir,
+    shuffle=True,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    class_mode='binary'
+)
+
+
+# ================= CELL 7: Create & Compile Model =================
+model = Sequential([
+    Conv2D(32, (3, 3), activation='relu', input_shape=(IMG_HEIGHT, IMG_WIDTH, 3)),
+    MaxPooling2D(2, 2),
+
+    Conv2D(64, (3, 3), activation='relu'),
+    MaxPooling2D(2, 2),
+
+    Conv2D(128, (3, 3), activation='relu'),
+    MaxPooling2D(2, 2),
+
+    Flatten(),
+    Dropout(0.5),
+    Dense(512, activation='relu'),
+    Dense(1, activation='sigmoid')
+])
+
+model.compile(
+    optimizer='adam',
+    loss='binary_crossentropy',
+    metrics=['accuracy']
+)
+
+
+# ================= CELL 8: Train Model =================
+epochs = 15
+
+history = model.fit(
+    x=train_data_gen,
+    steps_per_epoch=len(train_data_gen),
+    epochs=epochs,
+    validation_data=val_data_gen,
+    validation_steps=len(val_data_gen)
+)
+
+
+# ================= CELL 10: Predict & Plot Test Images =================
+test_data_gen.reset()
+preds = model.predict(test_data_gen, steps=len(test_data_gen), verbose=1)
+
+probabilities = [int(round(p[0] * 100)) for p in preds]
+
+test_images = []
+for i in range(len(test_data_gen)):
+    batch = test_data_gen[i]
+    imgs = batch[0] if isinstance(batch, tuple) else batch
+    test_images.extend(imgs)
+
+test_images = np.array(test_images[:len(probabilities)])
+
+plotImages(test_images, probabilities)
