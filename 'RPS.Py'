@@ -1,0 +1,45 @@
+import random
+
+# Pattern tracker for Markov prediction
+pair_counts = {}
+
+
+def player(prev_play, opponent_history=[]):
+    if prev_play:
+        opponent_history.append(prev_play)
+
+    # First move of a match
+    if not opponent_history:
+        return "R"
+
+    counter = {"R": "P", "P": "S", "S": "R"}
+
+    # Track 2-step opponent transitions (prev -> current)
+    if len(opponent_history) >= 2:
+        key = (opponent_history[-2], opponent_history[-1])
+        pair_counts[key] = pair_counts.get(key, 0) + 1
+
+    # Predict next opponent move from current last move
+    last_move = opponent_history[-1]
+    candidates = {
+        "R": pair_counts.get((last_move, "R"), 0),
+        "P": pair_counts.get((last_move, "P"), 0),
+        "S": pair_counts.get((last_move, "S"), 0),
+    }
+
+    best_predicted_opp_move = max(candidates, key=candidates.get)
+
+    # If no clear pattern yet, fallback to most frequent move / counter
+    if max(candidates.values()) == 0:
+        freq = {
+            "R": opponent_history.count("R"),
+            "P": opponent_history.count("P"),
+            "S": opponent_history.count("S"),
+        }
+        best_predicted_opp_move = max(freq, key=freq.get)
+
+    # Small exploration to avoid getting locked into a loop against adaptive bots
+    if len(opponent_history) % 25 == 0:
+        return random.choice(["R", "P", "S"])
+
+    return counter[best_predicted_opp_move]
