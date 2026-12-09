@@ -1,0 +1,49 @@
+import numpy as np
+import pandas as pd
+from scipy.sparse import csr_matrix
+from sklearn.neighbors import NearestNeighbors
+
+# Filter users with at least 200 ratings and books with at least 100 ratings
+user_counts = df_ratings['user'].value_counts()
+book_counts = df_ratings['isbn'].value_counts()
+
+df_ratings_filtered = df_ratings[
+    df_ratings['user'].isin(user_counts[user_counts >= 200].index) &
+    df_ratings['isbn'].isin(book_counts[book_counts >= 100].index)
+]
+
+# Merge ratings with book titles and remove duplicate user-title pairs
+merged_df = pd.merge(
+    df_ratings_filtered,
+    df_books[['isbn', 'title']].drop_duplicates(subset=['isbn']),
+    on='isbn'
+).drop_duplicates(['user', 'title'])
+
+# Pivot table: rows = book titles, columns = users
+book_user_matrix = merged_df.pivot(index='title', columns='user', values='rating').fillna(0)
+book_sparse_matrix = csr_matrix(book_user_matrix.values)
+
+# Fit K-Nearest Neighbors model using cosine distance
+knn_model = NearestNeighbors(metric='cosine', algorithm='brute', n_neighbors=6, n_jobs=-1)
+knn_model.fit(book_sparse_matrix)
+
+
+def get_recommends(book=""):
+    if book not in book_user_matrix.index:
+        return [book, []]
+
+    book_idx = book_user_matrix.index.get_loc(book)
+    distances, indices = knn_model.kneighbors(
+        book_user_matrix.iloc[book_idx, :].values.reshape(1, -1),
+        n_neighbors=6
+    )
+
+    # Pair recommended books with distances (excluding the queried book itself at index 0)
+    recs = []
+    for dist, idx in zip(distances[0][1:], indices[0][1:]):
+        recs.append([book_user_matrix.index[idx], float(dist)])
+
+    # Sort from farthest to nearest as expected by freeCodeCamp's test output format
+    recs.sort(key=lambda x: x[1], reverse=True)
+
+    return [book, recs[:5]]
