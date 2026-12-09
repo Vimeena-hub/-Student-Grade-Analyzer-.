@@ -1,0 +1,84 @@
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+
+# Adjust variable names below if the starter notebook uses different train/test DataFrame names
+train_df = train_data.copy()
+test_df = test_data.copy()
+
+# Normalize column names if needed (e.g., first col = label, second col = text)
+if list(train_df.columns) != ['label', 'message']:
+    train_df = train_df.iloc[:, :2].copy()
+    train_df.columns = ['label', 'message']
+if list(test_df.columns) != ['label', 'message']:
+    test_df = test_df.iloc[:, :2].copy()
+    test_df.columns = ['label', 'message']
+
+# Map labels: 'ham' -> 0, 'spam' -> 1
+label_map = {'ham': 0, 'spam': 1}
+y_train = train_df['label'].map(label_map).astype(np.float32).values
+y_test = test_df['label'].map(label_map).astype(np.float32).values
+
+# Tokenize and pad SMS text sequences
+max_words = 10000
+max_len = 120
+
+tokenizer = Tokenizer(num_words=max_words, oov_token='<OOV>')
+tokenizer.fit_on_texts(train_df['message'].astype(str))
+
+X_train = pad_sequences(
+    tokenizer.texts_to_sequences(train_df['message'].astype(str)),
+    maxlen=max_len,
+    padding='post',
+    truncating='post'
+)
+
+X_test = pad_sequences(
+    tokenizer.texts_to_sequences(test_df['message'].astype(str)),
+    maxlen=max_len,
+    padding='post',
+    truncating='post'
+)
+
+# Build and train text classification neural network
+model = keras.Sequential([
+    layers.Embedding(input_dim=max_words, output_dim=32, input_length=max_len),
+    layers.GlobalAveragePooling1D(),
+    layers.Dense(24, activation='relu'),
+    layers.Dropout(0.3),
+    layers.Dense(1, activation='sigmoid')
+])
+
+model.compile(
+    optimizer='adam',
+    loss='binary_crossentropy',
+    metrics=['accuracy']
+)
+
+model.fit(
+    X_train,
+    y_train,
+    epochs=12,
+    batch_size=32,
+    validation_data=(X_test, y_test),
+    verbose=1
+)
+
+
+def predict_message(pred_text):
+    seq = tokenizer.texts_to_sequences([str(pred_text)])
+    padded = pad_sequences(seq, maxlen=max_len, padding='post', truncating='post')
+    prob_spam = float(model.predict(padded, verbose=0)[0][0])
+
+    if prob_spam >= 0.5:
+        label = "spam"
+        confidence = prob_spam
+    else:
+        label = "ham"
+        confidence = 1.0 - prob_spam
+
+    return [confidence, label]
