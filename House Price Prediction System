@@ -1,0 +1,118 @@
+# ==============================================================================
+# Project: End-to-End House Price Prediction System (Week 4 Capstone)
+# Tools: Python, Pandas, NumPy, Scikit-learn, Joblib, Streamlit
+# ==============================================================================
+
+import os
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.datasets import fetch_california_housing
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# ------------------------------------------------------------------------------
+# STEP 1: Load & Explore the Housing Dataset
+# ------------------------------------------------------------------------------
+print("=" * 65)
+print("STEP 1: Loading and Exploring Housing Dataset")
+print("=" * 65)
+
+# Using the built-in California Housing dataset (can be replaced with pd.read_csv('housing.csv'))
+housing = fetch_california_housing(as_frame=True)
+df = housing.frame.copy()
+
+# Rename columns for cleaner, human-readable property feature names
+df.rename(columns={
+    'MedInc': 'Median_Income',
+    'HouseAge': 'House_Age',
+    'AveRooms': 'Avg_Rooms',
+    'AveBedrms': 'Avg_Bedrooms',
+    'Population': 'Area_Population',
+    'AveOccup': 'Avg_Occupancy',
+    'Latitude': 'Latitude',
+    'Longitude': 'Longitude',
+    'MedHouseVal': 'House_Price_100k'
+}, inplace=True)
+
+print(f"Dataset Shape: {df.shape[0]} rows, {df.shape[1]} columns")
+print("\nFirst 5 Records:")
+print(df.head())
+print("\nSummary Statistics:")
+print(df.describe().round(2))
+
+# ------------------------------------------------------------------------------
+# STEP 2: Data Cleaning & Outlier Handling
+# ------------------------------------------------------------------------------
+print("\n" + "=" * 65)
+print("STEP 2: Data Cleaning & Preprocessing")
+print("=" * 65)
+# Check and fill missing values if any exist
+missing_count = df.isnull().sum().sum()
+print(f"Total Missing Values Found: {missing_count}")
+if missing_count > 0:
+    df.fillna(df.median(), inplace=True)
+
+# Remove duplicate rows
+duplicates = df.duplicated().sum()
+print(f"Duplicate Rows Removed: {duplicates}")
+df.drop_duplicates(inplace=True)
+
+# Filter extreme outliers in room/occupancy ratios for cleaner regression fit
+df = df[(df['Avg_Rooms'] < 20) & (df['Avg_Bedrooms'] < 10) & (df['Avg_Occupancy'] < 15)]
+print(f"Cleaned Dataset Shape: {df.shape[0]} rows, {df.shape[1]} columns")
+
+# ------------------------------------------------------------------------------
+# STEP 3: Identify Important Features (Correlation Analysis)
+# ------------------------------------------------------------------------------
+print("\n" + "=" * 65)
+print("STEP 3: Feature Correlation with House Price")
+print("=" * 65)
+
+correlations = df.corr()['House_Price_100k'].sort_values(ascending=False)
+print("Feature Correlations with Target (House_Price_100k):")
+print(correlations.round(4))
+
+# Select top predictive property features
+selected_features = [
+    'Median_Income',
+    'House_Age',
+    'Avg_Rooms',
+    'Avg_Bedrooms',
+    'Area_Population',
+    'Avg_Occupancy',
+    'Latitude',
+    'Longitude'
+]
+
+X = df[selected_features]
+y = df['House_Price_100k'] * 100000  # Convert to actual dollar value
+
+# ------------------------------------------------------------------------------
+# STEP 4: Train/Test Split, Feature Scaling & Linear Regression Training
+# ------------------------------------------------------------------------------
+print("\n" + "=" * 65)
+print("STEP 4: Training Linear Regression Model")
+print("=" * 65)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+model = LinearRegression()
+model.fit(X_train_scaled, y_train)
+print("Linear Regression Model Trained Successfully!")
+
+# Display learned feature weights (importance)
+feature_importance = pd.DataFrame({
+    'Feature': selected_features,
+    'Coefficient_Weight': model.coef_.round(2)
+}).sort_values(by='Coefficient_Weight', ascending=False)
+print("\nLearned Feature Importance (Standardized Coefficients):")
+print(feature_importance.to_
