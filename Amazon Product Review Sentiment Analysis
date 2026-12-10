@@ -1,0 +1,117 @@
+# ==============================================================================
+# Project: Amazon Product Review Sentiment Analysis
+# Tools: Python, Pandas, NumPy, Scikit-learn
+# ==============================================================================
+
+import re
+import numpy as np
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report, f1_score
+from sklearn.model_selection import train_test_split
+
+# ------------------------------------------------------------------------------
+# STEP 1: Load the Dataset
+# ------------------------------------------------------------------------------
+# Note: Replace this sample dictionary with pd.read_csv('your_amazon_reviews.csv')
+# if you are using an external Kaggle/CSV dataset.
+data = {
+    'review_text': [
+        'This product is amazing! Works perfectly and exceeded my expectations.',
+        'Terrible quality. Broke after just two days of use. Total waste of money.',
+        'Great value for the price. Battery life is solid and build feels premium.',
+        'Very disappointed. The item arrived damaged and customer service was unhelpful.',
+        'Love it! Fast delivery and the sound quality is crystal clear.',
+        'Do not buy this. Stopped charging within a week. Worst purchase ever.',
+        'Highly recommended! Easy to set up and performs smoothly.',
+        'Poor packaging and cheap plastic material. Regret buying this.',
+        'Five stars! Exactly as described and fits comfortably.',
+        'Awful experience. The product heats up quickly and shuts down.',
+        'Superb performance and sleek design. Worth every penny.',
+        'Completely useless. Does not match the description at all.',
+        'Fantastic product, my whole family loves using it daily.',
+        'Defective piece received. Returning it immediately.',
+        'Good quality, durable, and very reliable for everyday tasks.',
+        'Not worth the hype. Overpriced and underperforming.'
+    ],
+    'sentiment': [
+        1, 0, 1, 0, 1, 0, 1, 0,
+        1, 0, 1, 0, 1, 0, 1, 0
+    ]  # 1 = Positive, 0 = Negative
+}
+
+df = pd.DataFrame(data)
+print("Step 1: Dataset Loaded Successfully")
+print(df.head(), "\n")
+
+# ------------------------------------------------------------------------------
+# STEP 2: Clean the Review Text
+# ------------------------------------------------------------------------------
+def clean_text(text):
+    text = str(text).lower()                      # Convert to lowercase
+    text = re.sub(r'<.*?>', '', text)             # Remove HTML tags
+    text = re.sub(r'[^a-z\s]', '', text)          # Remove punctuation & numbers
+    text = re.sub(r'\s+', ' ', text).strip()      # Remove extra spaces
+    return text
+
+df['cleaned_review'] = df['review_text'].apply(clean_text)
+print("Step 2: Text Cleaning Completed\n")
+
+# ------------------------------------------------------------------------------
+# STEP 3: Split Train/Test Data & Convert Text to Numerical Features (TF-IDF)
+# ------------------------------------------------------------------------------
+X = df['cleaned_review']
+y = df['sentiment']
+
+# Splitting 80% for training and 20% for testing
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Convert text into numerical TF-IDF vectors
+vectorizer = TfidfVectorizer(stop_words='english', max_features=5000)
+X_train_tfidf = vectorizer.fit_transform(X_train)
+X_test_tfidf = vectorizer.transform(X_test)
+print("Step 3: Train/Test Split & TF-IDF Vectorization Completed\n")
+
+# ------------------------------------------------------------------------------
+# STEP 4: Train the Classification Model
+# ------------------------------------------------------------------------------
+model = LogisticRegression(random_state=42)
+model.fit(X_train_tfidf, y_train)
+print("Step 4: Logistic Regression Model Trained Successfully\n")
+
+# ------------------------------------------------------------------------------
+# STEP 5: Evaluate the Model (Accuracy & F1-Score)
+# ------------------------------------------------------------------------------
+y_pred = model.predict(X_test_tfidf)
+
+accuracy = accuracy_score(y_test, y_pred)
+f1 = f1_score(y_test, y_pred)
+
+print("Step 5: Model Evaluation Results")
+print(f"Accuracy Score : {accuracy * 100:.2f}%")
+print(f"F1-Score       : {f1:.4f}")
+print("\nDetailed Classification Report:")
+print(classification_report(y_test, y_pred, target_names=['Negative (0)', 'Positive (1)']))
+
+# ------------------------------------------------------------------------------
+# STEP 6: Predict Sentiment on New Reviews
+# ------------------------------------------------------------------------------
+def predict_new_review(review):
+    cleaned = clean_text(review)
+    vectorized = vectorizer.transform([cleaned])
+    prediction = model.predict(vectorized)[0]
+    label = "Positive 😊" if prediction == 1 else "Negative 😞"
+    return label
+
+print("Step 6: Testing on New Unseen Reviews")
+new_reviews = [
+    "This phone charger works super fast and feels very sturdy!",
+    "The screen scratched easily and the battery drains too fast. Bad product."
+]
+
+for rev in new_reviews:
+    print(f"Review: \"{rev}\"")
+    print(f"Predicted Sentiment: {predict_new_review(rev)}\n")
